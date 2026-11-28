@@ -44,9 +44,10 @@ def index_schema() -> dict:
 
 
 def section_schema(ids: list[str]) -> dict:
-    m = {"type": "object", "properties": {"statement": {"type": "string"},
-                                          "chunk": {"type": "string", "enum": ids}},
-         "required": ["statement", "chunk"]}
+    """Mentions as bare objects. A schema that lists any properties makes vLLM's guided decoding allow only
+    those: with statement and chunk listed, the 235B wrote nothing else (27-28 Nov 2026). The induced format
+    is asked for in the prompt; passage ids are checked after parsing (records)."""
+    m = {"type": "object"}
     return {"type": "object", "properties": {"experiments": {"type": "array", "items": {"type": "object"}},
                                              "mentions": {"type": "array", "maxItems": claims.MAX_ITEMS,
                                                           "items": m}},
@@ -100,13 +101,15 @@ def new_run(lib, draft: Path, *, keys: list[str] | None = None, label: str = "")
     return rd
 
 
-def push(lib, rd: Path, *, submit: bool = True, log=print) -> dict:
+def push(lib, rd: Path, *, submit: bool = True, seed: bool = False, log=print) -> dict:
+    """Push the run's jobs; with seed, the results already in the folder go too, so the node skips them."""
     from . import spool
     js = [json.loads(l) for l in (rd / "jobs.jsonl").read_text().splitlines() if l.strip()]
+    have = list(_results(rd).values()) if seed else None
     m = json.loads((rd / "run.json").read_text())
     m["pushed"] = dt.datetime.now().isoformat(timespec="seconds")
     (rd / "run.json").write_text(json.dumps(m, indent=1))
-    return spool.push(lib, js, kind="g1", meta={"run_dir": str(rd)}, submit=submit, log=log)
+    return spool.push(lib, js, kind="g1", meta={"run_dir": str(rd)}, submit=submit, seed=have, log=log)
 
 
 def import_batch(lib, b: dict, jobs: dict, fresh: list, server: dict | None, *, log=print) -> None:
@@ -149,7 +152,9 @@ def records(rd: Path) -> dict[str, dict]:
         p["experiments"] += [e for e in o.get("experiments") or [] if isinstance(e, dict)]
         if j.get("role") == "runs":
             continue
-        ms = [m for m in o.get("mentions") or [] if isinstance(m, dict)]
+        ok_ids = set(j.get("passages") or [])
+        ms = [m for m in o.get("mentions") or [] if isinstance(m, dict) and str(m.get("statement", "")).strip()]
+        p["bad_chunk"] = p.get("bad_chunk", 0) + sum(1 for m in ms if ok_ids and m.get("chunk") not in ok_ids)
         again, check = res.get(f"{j['id']}-r"), res.get(f"{j['id']}-c")
         if again and again.get("ok") and isinstance(again.get("output"), dict):
             o2, _ = copyfix.merge_rewrites({"mentions": ms}, again["output"], again.get("rewrite") or [],

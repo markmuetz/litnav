@@ -79,3 +79,23 @@ def test_a_batch_with_its_own_results_file_keeps_them_apart(tmp_path):
                        [{"id": "x", "ok": True}], {"model": "m"}, log=lambda *a: None)
     assert (tmp_path / "q-results.jsonl").is_file() and not (tmp_path / "results.jsonl").exists()
     assert json.loads((tmp_path / "run.json").read_text()) == {}
+
+
+def _props_listed(schema) -> list:
+    """Objects in a schema that list properties (vLLM then allows only those)."""
+    out = []
+    if isinstance(schema, dict):
+        if schema.get("type") == "object" and "properties" in schema:
+            out.append(sorted(schema["properties"]))
+        for v in schema.values():
+            out += _props_listed(v)
+    elif isinstance(schema, list):
+        for v in schema:
+            out += _props_listed(v)
+    return out
+
+
+def test_no_mention_or_experiment_fields_are_fixed_by_the_schema():
+    # only the top level may list its two arrays; anything inside is the induced format, free in the schema
+    assert _props_listed(g1run.section_schema(["a"])) == [["experiments", "mentions"]]
+    assert _props_listed(g1run.index_schema()) == [["experiments"]]

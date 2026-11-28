@@ -115,7 +115,7 @@ def in_flight(lib) -> set:
 # ---- push
 
 def push(lib, jobs: list | None = None, *, kind: str = "queue", meta: dict | None = None,
-         submit: bool = True, log=print) -> dict:
+         submit: bool = True, seed: list | None = None, log=print) -> dict:
     """Send jobs (default: the queued jobs not already pushed) to the spool as one batch."""
     cfg = remote_cfg(lib)
     if jobs is None:
@@ -129,6 +129,9 @@ def push(lib, jobs: list | None = None, *, kind: str = "queue", meta: dict | Non
     d = local_dir(lib, bid)
     d.mkdir(parents=True)
     atomic_write(d / "jobs.jsonl", "".join(json.dumps(j, ensure_ascii=False) + "\n" for j in jobs))
+    if seed:                                # results already had (e.g. a rerun's finished index calls):
+        atomic_write(d / "results.jsonl",   # the runner counts them done and follow-ups can use them
+                     "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in seed))
     (d / "meta.json").write_text(json.dumps({"batch": bid, "kind": kind, "jobs": len(jobs),
                                              "pushed": dt.datetime.now().isoformat(timespec="seconds")}))
     sp = _spool(cfg)
