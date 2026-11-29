@@ -250,11 +250,14 @@ def push_pairs(lib, rd: Path, jobs: str, tag: str, *, submit: bool = False, log=
 STRICT_SYSTEM = """You check whether two statements extracted from different scientific papers on atmospheric
 convection and climate are related as claims. Most pairs that share a topic are NOT related claims.
 
-First name the subject of each: the specific thing it makes a claim about (a quantity, process, model
-behaviour or method, and where or when), in at most 15 words. Then decide whether they share that subject:
-the same quantity or process, in a comparable setting. Sharing a field, a model, a dataset, a region or a
-method is not enough. A statement that only describes a setup, a dataset or a paper's aims shares a
-subject only with another statement about that same setup, dataset or aim.
+First name the subject of each: the quantity, process or behaviour it makes a claim about (for example
+"MCS lifetime in simulations", "dependence of the MJO on moisture-convection coupling"), in at most 15
+words, without the model, region, dataset or period. Then decide whether they share that subject: a claim
+about the same quantity, process or behaviour. Different models, regions, datasets, periods or methods do
+not make the subject different: they are what decides between same, supports and refines below. What
+does not make a shared subject is a shared field, model, dataset, region or method alone, when the two
+claim things about different quantities or processes. A statement that only describes a setup, a dataset
+or a paper's aims shares a subject only with another statement about that same setup, dataset or aim.
 
 Only if they share the subject, give the relation:
 - same: the same claim in the same direction under compatible conditions (a restatement or replication).
